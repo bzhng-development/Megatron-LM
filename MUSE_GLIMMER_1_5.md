@@ -1,18 +1,23 @@
-# Muse Glimmer 1.5 in Megatron-LM
+# Muse Glimmer 1.5 on Megatron-LM: BF16 checkpoint conversion
 
-This branch is one commit on top of Megatron-LM `c9d541078`. It fixes BF16 checkpoint conversion and decoder arithmetic for `meta-models/Muse-Glimmer-1.5-30B`. There is no PR open from this branch.
+One commit on top of Megatron-LM `c9d541078`: lossless BF16 import and export of `meta-models/Muse-Glimmer-1.5-30B`, and a forward that follows the checkpoint's arithmetic. There is no PR for this work.
 
-These are the fixes from the [Megatron-Bridge branch](https://github.com/bzhng-development/Megatron-Bridge/tree/glimmer/zero-kl-work), ported to the new home of the Bridge code. Megatron-Bridge is archived. Miles still uses the Bridge branch until it moves to a newer Megatron-LM.
+These are the fixes from the [Megatron-Bridge branch](https://github.com/bzhng-development/Megatron-Bridge/tree/glimmer/zero-kl-work), ported to the new home of the archived Bridge code. Miles stays on the Bridge branch until it moves to a newer Megatron-LM.
 
 ## Changes
 
-- Keep the final RMSNorm gain as stored. Subtracting one and adding it back in BF16 changed 1,163 of its 6,656 values. The decoder block norms stay zero-centered.
-- Apply the query gain after normalization and before RoPE. Scale and soft-cap the logits in FP32.
-- Keep the vision patch order flag on import and export. Older configs without the flag keep the previous order.
+| Component | Before | This branch |
+| --- | --- | --- |
+| Final RMSNorm gain | Stored as `gain - 1` and restored in BF16, which changed 1,163 of 6,656 values | Stored as is. The decoder block norms stay zero-centered |
+| Query scale | Folded into the attention softmax scale | Multiplied into the query after QK RMSNorm and before RoPE |
+| Logit scale and soft cap | Model dtype (BF16) | FP32 |
+| Vision patch order (`use_ij_pos_encoding`) | Ignored on import and dropped on export | Kept in both directions |
 
-## Tests
+The first three apply only to checkpoints with `use_ij_pos_encoding: true`, as in Glimmer 1.5. Older Glimmer checkpoints keep the previous path.
 
-Run in the image `radixark/miles@sha256:c6039da3211f20743ac41834b31a2b37050011749c0076daaf46acc6dc37e828` on a B300:
+## Environment and tests
+
+Run on a B300 in `radixark/miles:dev-202612311231` (`sha256:c6039da3211f20743ac41834b31a2b37050011749c0076daaf46acc6dc37e828`):
 
 ```bash test
 git clone --filter=blob:none --no-checkout https://github.com/bzhng-development/Megatron-LM.git
@@ -23,11 +28,9 @@ PYTHONPATH="$PWD" /opt/sglang/bin/python3 -m pytest -q \
   tests/unit_tests/determinism/kernels/test_muse_glimmer_vision.py
 ```
 
-35 tests passed on B300.
-
-A separate check on the real checkpoint preserved all 6,656 final gain values.
+All 35 tests pass on B300. A separate round trip of the real checkpoint kept all 6,656 final RMSNorm gains bit-identical.
 
 ## Limits
 
-- The bit-exact trainer results in the [Miles branch](https://github.com/bzhng-development/miles/blob/glimmer/zero-kl-work/MUSE_GLIMMER_1_5.md) used the Bridge branch, not this one. A Miles run on this branch is untested.
-- Covers text and still images. Video inputs were not tested.
+- The zero-KL results in the [Miles branch](https://github.com/bzhng-development/miles/blob/glimmer/zero-kl-work/MUSE_GLIMMER_1_5.md) use the Bridge branch. Miles on this branch is untested.
+- Text and still images only. Video inputs are untested.
