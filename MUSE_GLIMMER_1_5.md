@@ -12,7 +12,7 @@ These are the fixes from the [Megatron-Bridge branch](https://github.com/bzhng-d
 
 ## Tests
 
-Run in the image `radixark/miles@sha256:7326cfb11559ab62ee79cd66cf8a3ddfaa022b824c885a91902e181937ca518d` on a B300:
+Run in the image `radixark/miles@sha256:c6039da3211f20743ac41834b31a2b37050011749c0076daaf46acc6dc37e828` on a B300:
 
 ```bash test
 git clone --filter=blob:none --no-checkout https://github.com/bzhng-development/Megatron-LM.git
